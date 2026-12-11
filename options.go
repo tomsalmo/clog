@@ -10,12 +10,16 @@ type (
 		logCookieNames bool
 		logger         *slog.Logger
 		extractors     []Extactor
+		skippers       []Skipper
 	}
 
 	Option func(*options)
 
 	// Extactor is an anonymous function that extract slog Attrs from a http request
 	Extactor func(r *http.Request) []slog.Attr
+
+	// Skipper is an anonymous function to skip logging a request based on its request or response HTTP status code
+	Skipper func(r *http.Request, statusCode int) bool
 )
 
 // LogCookieNames configures clog to log the names of all cookies sent on the request, or set by the response.
@@ -34,5 +38,14 @@ func WithLogger(l *slog.Logger) func(*options) {
 func WithExtractor(fn Extactor) func(*options) {
 	return func(o *options) {
 		o.extractors = append(o.extractors, fn)
+	}
+}
+
+// WithSkipper allows to skip a line based on the request and response status.
+//
+// If any skipper returns true, the request will not be logged.
+func WithSkipper(fn Skipper) func(*options) {
+	return func(o *options) {
+		o.skippers = append(o.skippers, fn)
 	}
 }

@@ -234,6 +234,91 @@ func TestMiddlewareWithExtractor(t *testing.T) {
 	}
 }
 
+func TestMiddlewareWithSkipper(t *testing.T) {
+	tests := []struct {
+		name       string
+		path       string
+		status     int
+		skippers   []clog.Skipper
+		wantLogged bool
+	}{
+		{
+			name:       "no skipper logs",
+			path:       "/",
+			status:     http.StatusOK,
+			wantLogged: true,
+		},
+		{
+			name:     "skip by request path",
+			path:     "/health",
+			status:   http.StatusOK,
+			skippers: []clog.Skipper{func(r *http.Request, _ int) bool { return r.URL.Path == "/health" }},
+		},
+		{
+			name:     "skip by response status",
+			path:     "/",
+			status:   http.StatusInternalServerError,
+			skippers: []clog.Skipper{func(_ *http.Request, status int) bool { return status >= 500 }},
+		},
+		{
+			name:   "multiple skippers, none match",
+			path:   "/",
+			status: http.StatusOK,
+			skippers: []clog.Skipper{
+				func(r *http.Request, _ int) bool { return r.URL.Path == "/health" },
+				func(_ *http.Request, status int) bool { return status >= 500 },
+			},
+			wantLogged: true,
+		},
+		{
+			name:   "multiple skippers, last matches",
+			path:   "/",
+			status: http.StatusNotFound,
+			skippers: []clog.Skipper{
+				func(r *http.Request, _ int) bool { return r.URL.Path == "/health" },
+				func(_ *http.Request, status int) bool { return status >= 400 },
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+			})
+
+			cap := &captureHandler{}
+			l := slog.New(cap)
+
+			opts := []clog.Option{clog.WithLogger(l)}
+			for _, fn := range tc.skippers {
+				opts = append(opts, clog.WithSkipper(fn))
+			}
+			h := clog.Middleware(opts...)(handler)
+
+			s := httptest.NewTestServer(t, h)
+			s.Start()
+			defer s.Close()
+
+			_, err := s.Client().Get(s.URL + tc.path)
+			if err != nil {
+				t.Fatalf("error performing GET %s against httptest server: %v", tc.path, err)
+			}
+
+			cap.mx.Lock()
+			defer cap.mx.Unlock()
+
+			want := 0
+			if tc.wantLogged {
+				want = 1
+			}
+			if len(cap.records) != want {
+				t.Errorf("captured log records len = %d, want %d", len(cap.records), want)
+			}
+		})
+	}
+}
+
 func TestMiddlewareErrorStatus(t *testing.T) {
 	errHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		clog.Add(r.Context(), "err_code", "ENOENT")

@@ -61,6 +61,12 @@ func Middleware(optFns ...Option) func(http.Handler) http.Handler {
 				status = *wCapture.status
 			}
 
+			for _, fn := range opts.skippers {
+				if fn(r, status) {
+					return
+				}
+			}
+
 			args := []slog.Attr{
 				slog.String("method", r.Method),
 				slog.String("path", r.URL.Path),
