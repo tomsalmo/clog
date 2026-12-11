@@ -9,14 +9,14 @@ type (
 	options struct {
 		logCookieNames bool
 		logger         *slog.Logger
-		extractors     []Extactor
+		extractors     []Extractor
 		skippers       []Skipper
 	}
 
 	Option func(*options)
 
-	// Extactor is an anonymous function that extract slog Attrs from a http request
-	Extactor func(r *http.Request) []slog.Attr
+	// Extractor is an anonymous function that extract slog Attrs from a http request
+	Extractor func(r *http.Request) []slog.Attr
 
 	// Skipper is an anonymous function to skip logging a request based on its request or response HTTP status code
 	Skipper func(r *http.Request, statusCode int) bool
@@ -35,7 +35,7 @@ func WithLogger(l *slog.Logger) func(*options) {
 }
 
 // WithExtractor adds an extractor to log additional attrs from the request in the middleware
-func WithExtractor(fn Extactor) func(*options) {
+func WithExtractor(fn Extractor) func(*options) {
 	return func(o *options) {
 		o.extractors = append(o.extractors, fn)
 	}

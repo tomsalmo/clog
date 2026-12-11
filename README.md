@@ -14,4 +14,4 @@ You can use `WithSkipper` to skip logging a request based on the http request, o
 
 ### Extractors
 
-Use `WithExtractor` to invoke extractors on every request. These are funtions that are given the request as a parameter, and allow you to log addtional details such as request headers during middleware, instead of having to add an additional middleware to attach the attr via context.
+Use `WithExtractor` to invoke extractors on every request. These are functions that are given the request as a parameter, and allow you to log additional details such as request headers during middleware, instead of having to add an additional middleware to attach the attr via context.
