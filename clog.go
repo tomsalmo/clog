@@ -21,6 +21,14 @@ import (
 //
 // Allows you to pass in a slog instance. Without this the middleware uses slog.Default.
 //
+//	WithSkipper
+//
+// Allows you to skip logging a request based on the http request, or the response status code.
+//
+//	WithExtractor
+//
+// Allows you to add request attrs, e.g. http headers, at middleware level based on the http request.
+//
 // Panics are recovered, logged, and then re-paniced. You should recover in an upstream middleware.
 func Middleware(optFns ...Option) func(http.Handler) http.Handler {
 	opts := &options{
