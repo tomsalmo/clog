@@ -249,16 +249,20 @@ func TestMiddlewareWithSkipper(t *testing.T) {
 			wantLogged: true,
 		},
 		{
-			name:     "skip by request path",
-			path:     "/health",
-			status:   http.StatusOK,
-			skippers: []clog.Skipper{func(r *http.Request, _ int) bool { return r.URL.Path == "/health" }},
+			name:   "skip by request path",
+			path:   "/health",
+			status: http.StatusOK,
+			skippers: []clog.Skipper{
+				func(r *http.Request, _ int) bool { return r.URL.Path == "/health" },
+			},
 		},
 		{
-			name:     "skip by response status",
-			path:     "/",
-			status:   http.StatusInternalServerError,
-			skippers: []clog.Skipper{func(_ *http.Request, status int) bool { return status >= 500 }},
+			name:   "skip by response status",
+			path:   "/",
+			status: http.StatusInternalServerError,
+			skippers: []clog.Skipper{
+				func(_ *http.Request, status int) bool { return status >= 500 },
+			},
 		},
 		{
 			name:   "multiple skippers, none match",
