@@ -68,6 +68,11 @@ func Middleware(optFns ...Option) func(http.Handler) http.Handler {
 				slog.Int("status", status),
 			}
 
+			// Append the extra attrs from the extractors
+			for _, fn := range opts.extractors {
+				args = append(args, fn(r)...)
+			}
+
 			if opts.logCookieNames {
 				capturedSetCookies := wCapture.Header().Values("set-cookie")
 				setCookies := make([]string, len(capturedSetCookies))
