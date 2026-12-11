@@ -164,6 +164,76 @@ func TestMiddlewareOK(t *testing.T) {
 	}
 }
 
+func TestMiddlewareWithExtractor(t *testing.T) {
+	tenantExtractor := func(r *http.Request) []slog.Attr {
+		return []slog.Attr{slog.String("tenant", "acme")}
+	}
+	agentExtractor := func(r *http.Request) []slog.Attr {
+		return []slog.Attr{slog.String("user_agent", r.UserAgent())}
+	}
+
+	okHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+
+	cap := &captureHandler{}
+	l := slog.New(cap)
+
+	h := clog.Middleware(
+		clog.WithLogger(l),
+		clog.WithExtractor(tenantExtractor),
+		clog.WithExtractor(agentExtractor),
+	)(okHandler)
+
+	s := httptest.NewTestServer(t, h)
+	s.Start()
+	defer s.Close()
+
+	_, err := s.Client().Get(s.URL)
+	if err != nil {
+		t.Fatalf("error performing GET / against httptest server: %v", err)
+	}
+
+	cap.mx.Lock()
+	defer cap.mx.Unlock()
+
+	if len(cap.records) != 1 {
+		t.Fatalf("captured log records len = %d, want 1", len(cap.records))
+	}
+
+	gotAttrs := recordAttrs(cap.records[0])
+	wantKeys := []string{
+		"method",
+		"path",
+		"remote_addr",
+		"status",
+		"tenant",
+		"user_agent",
+		"duration",
+	}
+	if diff := cmp.Diff(wantKeys, attrKeys(gotAttrs)); diff != "" {
+		t.Errorf("attr keys does not match expectation (-want,+got)\n%s", diff)
+	}
+
+	gotVals := attrVals(gotAttrs)
+	if gotVals["user_agent"] == "" {
+		t.Errorf("%q = %q, want value", "user_agent", gotVals["user_agent"])
+	}
+	delete(gotVals, "user_agent")
+	delete(gotVals, "remote_addr")
+	delete(gotVals, "duration")
+
+	wantVals := map[string]any{
+		"method": "GET",
+		"path":   "/",
+		"status": int64(http.StatusOK),
+		"tenant": "acme",
+	}
+	if diff := cmp.Diff(wantVals, gotVals); diff != "" {
+		t.Errorf("log attrs does not match expectation (-want,+got)\n%s", diff)
+	}
+}
+
 func TestMiddlewareErrorStatus(t *testing.T) {
 	errHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		clog.Add(r.Context(), "err_code", "ENOENT")
