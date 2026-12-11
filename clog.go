@@ -21,6 +21,14 @@ import (
 //
 // Allows you to pass in a slog instance. Without this the middleware uses slog.Default.
 //
+//	WithSkipper
+//
+// Allows you to skip logging a request based on the http request, or the response status code.
+//
+//	WithExtractor
+//
+// Allows you to add request attrs, e.g. http headers, at middleware level based on the http request.
+//
 // Panics are recovered, logged, and then re-paniced. You should recover in an upstream middleware.
 func Middleware(optFns ...Option) func(http.Handler) http.Handler {
 	opts := &options{
@@ -61,11 +69,22 @@ func Middleware(optFns ...Option) func(http.Handler) http.Handler {
 				status = *wCapture.status
 			}
 
+			for _, fn := range opts.skippers {
+				if fn(r, status) {
+					return
+				}
+			}
+
 			args := []slog.Attr{
 				slog.String("method", r.Method),
 				slog.String("path", r.URL.Path),
 				slog.String("remote_addr", r.RemoteAddr),
 				slog.Int("status", status),
+			}
+
+			// Append the extra attrs from the extractors
+			for _, fn := range opts.extractors {
+				args = append(args, fn(r)...)
 			}
 
 			if opts.logCookieNames {
