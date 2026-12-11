@@ -28,15 +28,21 @@ func LogCookieNames(o *options) {
 }
 
 // WithLogger uses the supplied *slog.Logger, instead of the default log/slog logger
-func WithLogger(l *slog.Logger) func(*options) {
+func WithLogger(l *slog.Logger) Option {
 	return func(o *options) {
+		if l == nil {
+			return
+		}
 		o.logger = l
 	}
 }
 
 // WithExtractor adds an extractor to log additional attrs from the request in the middleware
-func WithExtractor(fn Extractor) func(*options) {
+func WithExtractor(fn Extractor) Option {
 	return func(o *options) {
+		if fn == nil {
+			return
+		}
 		o.extractors = append(o.extractors, fn)
 	}
 }
@@ -44,8 +50,11 @@ func WithExtractor(fn Extractor) func(*options) {
 // WithSkipper allows to skip a line based on the request and response status.
 //
 // If any skipper returns true, the request will not be logged.
-func WithSkipper(fn Skipper) func(*options) {
+func WithSkipper(fn Skipper) Option {
 	return func(o *options) {
+		if fn == nil {
+			return
+		}
 		o.skippers = append(o.skippers, fn)
 	}
 }
